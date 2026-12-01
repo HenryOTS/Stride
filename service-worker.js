@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "stride-app-";
-const CACHE_NAME = CACHE_PREFIX + "v3";
+const CACHE_NAME = CACHE_PREFIX + "v4";
 
 // Keep this list explicit: installation only succeeds after a complete,
 // internally consistent copy of the app shell has been downloaded.

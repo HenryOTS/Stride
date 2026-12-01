@@ -224,6 +224,7 @@ function addExerciseRow(exercise = {}, focusSelect = false) {
   fillPlannerPicker(select, exercise.name, exercise.customExerciseId);
   row.querySelector(".exercise-sets").value = exercise.sets ?? 3;
   row.querySelector(".exercise-reps").value = exercise.reps ?? 10;
+  row.querySelector(".exercise-weight").value = exercise.plannedWeight ?? "";
 
   row.querySelector(".remove-exercise").addEventListener("click", () => {
     const nearbyRow = row.nextElementSibling || row.previousElementSibling;
@@ -330,6 +331,10 @@ routineForm.addEventListener("submit", async (event) => {
       sets: row.querySelector(".exercise-sets").valueAsNumber,
       reps: row.querySelector(".exercise-reps").valueAsNumber
     };
+    const weight = row.querySelector(".exercise-weight");
+    if (weight.value !== "") {
+      planned.plannedWeight = weight.valueAsNumber;
+    }
     const customId = select.selectedOptions[0]?.dataset.customExerciseId;
     if (customId) {
       planned.customExerciseId = customId;

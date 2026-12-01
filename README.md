@@ -8,9 +8,10 @@ This working copy is also a Progressive Web App (PWA). It can be installed on an
 
 ## Features
 
-- Create, edit, and delete routines with planned exercises, sets, and reps.
+- Create, edit, and delete routines with planned exercises, sets, reps, and optional decimal weights in pounds. Leave weight blank for bodyweight.
 - Search and filter a library of 30 exercises. View equipment and instructions, or add your own exercises and notes.
 - Start from a routine or log an empty workout. Record weight, reps, or seconds, and leave weight blank for bodyweight sets.
+- Compare each exercise with its latest matching session and copy previous weights into matching unfinished sets. Planned targets stay visible when you change your actuals.
 - Complete sets to start a 90-second rest timer. You can pause, resume, reset, skip, or adjust the timer in 15-second steps.
 - Recover an active workout after refreshing. Use **Undo** after removing an unfinished set to restore its original position and values.
 - Review completed workouts and compare the most recent matching performance for each exercise. The progress view lists up to five workouts per exercise and recording unit.
@@ -66,7 +67,7 @@ All runtime paths are relative, so the app works both at a user site such as `ht
 4. Under **Build and deployment**, choose **Deploy from a branch**. Select `main` and `/ (root)`, then save.
 5. Wait for GitHub to show the public HTTPS URL. Open it once online, refresh once if necessary, then test **Add to Home Screen** in Safari.
 
-For later releases, edit `CACHE_NAME` in `service-worker.js` (for example, from `stride-app-v3` to `stride-app-v4`) whenever any cached file changes. The new service worker downloads the entire new app shell before making it available. It then waits for existing Stride tabs to close before activating, preventing a workout from running against mixed old and new files. Activation deletes only older `stride-app-*` caches; it never clears `localStorage` or IndexedDB, so saved routines, custom exercises, active workouts, history, and the last-opened section remain intact.
+For later releases, edit `CACHE_NAME` in `service-worker.js` (for example, from `stride-app-v4` to `stride-app-v5`) whenever any cached file changes. The new service worker downloads the entire new app shell before making it available. It then waits for existing Stride tabs to close before activating, preventing a workout from running against mixed old and new files. Activation deletes only older `stride-app-*` caches; it never clears `localStorage` or IndexedDB, so saved routines, custom exercises, active workouts, history, and the last-opened section remain intact.
 
 After deploying an update, close all open Stride browser tabs and standalone windows, then reopen the app. If GitHub Pages is still publishing, the incomplete update is rejected and the previous offline version remains usable.
 

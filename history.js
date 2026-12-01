@@ -82,7 +82,11 @@ function setWeight(set, workout) {
   return set.weight === null ? "Bodyweight" : set.weight + " " + (workout.weightUnit || "lb");
 }
 
-function bestSetSummary(sets, unit, workout) {
+function setAmount(set, unit) {
+  return set.amount + (unit === "seconds" ? " sec" : set.amount === 1 ? " rep" : " reps");
+}
+
+function bestSetSummary(sets, unit, workout, label = "Best set") {
   const best = sets.reduce((leader, set) => {
     const weight = set.weight ?? 0;
     const leaderWeight = leader.weight ?? 0;
@@ -91,8 +95,7 @@ function bestSetSummary(sets, unit, workout) {
       : weight - leaderWeight || set.amount - leader.amount;
     return difference > 0 ? set : leader;
   });
-  const amount = best.amount + (unit === "seconds" ? " sec" : best.amount === 1 ? " rep" : " reps");
-  return "Best set: " + setWeight(best, workout) + " × " + amount;
+  return label + ": " + setWeight(best, workout) + " × " + setAmount(best, unit);
 }
 
 function historySetTable(sets, unit, workout, caption) {

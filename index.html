@@ -115,6 +115,7 @@
         </label>
         <fieldset>
           <legend>Planned exercises</legend>
+          <p class="exercise-position">Weight is optional. Leave it blank for bodyweight.</p>
           <div id="routine-exercises"></div>
           <button id="add-exercise" class="secondary-button" type="button">Add exercise</button>
         </fieldset>
@@ -156,8 +157,11 @@
           <label class="planner-field">Sets
             <input class="exercise-sets" type="number" min="1" max="100" step="1" inputmode="numeric" value="3" required>
           </label>
-          <label class="planner-field">Reps per set
+          <label class="planner-field">Reps
             <input class="exercise-reps" type="number" min="1" max="1000" step="1" inputmode="numeric" value="10" required>
+          </label>
+          <label class="planner-field"><span class="exercise-weight-label">Weight (lb)</span>
+            <input class="exercise-weight" type="number" min="0" step="any" inputmode="decimal" placeholder="Optional">
           </label>
           <button class="secondary-button remove-exercise" type="button">Remove<span class="visually-hidden"> exercise</span></button>
         </div>
@@ -212,8 +216,12 @@
               <span role="status">Set removed.</span>
               <button id="undo-removed-set" class="secondary-button" type="button" aria-label="Undo set removal">Undo</button>
             </div>
+            <div class="previous-performance">
+              <p id="previous-best" class="exercise-position"></p>
+              <button id="reuse-previous-weights" class="secondary-button" type="button" hidden>Use previous weights</button>
+            </div>
             <div class="set-columns set-column-headings" aria-hidden="true">
-              <span>Set</span><span>lb</span><span id="set-amount-heading">Reps</span><span>Done</span>
+              <span>Set</span><span>Actual lb</span><span id="set-amount-heading">Actual reps</span><span>Done</span>
             </div>
             <ol id="active-sets" class="active-sets"></ol>
             <p class="exercise-position set-weight-hint">Blank weight = bodyweight (BW).</p>
@@ -253,15 +261,16 @@
           <div class="set-columns">
             <strong class="set-number"></strong>
             <input class="set-weight" type="number" min="0" step="any" inputmode="decimal">
-            <div class="set-amount-cell">
-              <input class="set-amount" type="number" min="1" step="1" inputmode="numeric" required>
-              <span class="set-target" hidden></span>
-            </div>
+            <input class="set-amount" type="number" min="1" step="1" inputmode="numeric" required>
             <button class="complete-set" type="button" role="checkbox">
               <span class="set-check-icon" aria-hidden="true">
                 <svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
               </span>
             </button>
+            <div class="set-context" hidden>
+              <span class="set-target" hidden></span>
+              <span class="set-previous" hidden></span>
+            </div>
           </div>
           <button class="secondary-button remove-active-set" type="button" hidden>Remove set</button>
         </li>

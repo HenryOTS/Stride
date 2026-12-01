@@ -25,6 +25,8 @@ const editSetsButton = document.querySelector("#edit-active-sets");
 const workoutContent = document.querySelector(".active-workout-content");
 const removedSetAction = document.querySelector("#removed-set-action");
 const undoRemovedSet = document.querySelector("#undo-removed-set");
+const previousBest = document.querySelector("#previous-best");
+const reusePreviousWeights = document.querySelector("#reuse-previous-weights");
 
 let activeWorkout = null;
 let endRequest = null;
@@ -54,12 +56,18 @@ function newSet(targetReps = null, amount = "", weight = "") {
   return { targetReps, amount, weight, completedAt: null };
 }
 
-function makeWorkoutExercise(name, customExerciseId = null, plannedSets = 1, targetReps = null) {
+function makeWorkoutExercise(name, customExerciseId = null, plannedSets = 1, targetReps = null, plannedWeight) {
   const unit = /\bplank\b/i.test(name) ? "seconds" : "reps";
+  const hasPlannedWeight = Number.isFinite(plannedWeight) && plannedWeight >= 0;
   const sets = Array.from({ length: plannedSets }, () =>
-    newSet(targetReps, unit === "reps" && targetReps !== null ? String(targetReps) : "")
+    newSet(targetReps, unit === "reps" && targetReps !== null ? String(targetReps) : "",
+      hasPlannedWeight ? String(plannedWeight) : "")
   );
-  return { name, customExerciseId, unit, sets };
+  const exercise = { name, customExerciseId, unit, sets };
+  if (hasPlannedWeight) {
+    exercise.plannedWeight = plannedWeight;
+  }
+  return exercise;
 }
 
 async function startWorkout(routine = null) {
@@ -90,7 +98,8 @@ async function startWorkout(routine = null) {
         exerciseIndex: 0,
         exercises: (routine?.exercises || []).map(planned => {
           const currentName = catalog.find(entry => entry.id === planned.customExerciseId)?.name;
-          return makeWorkoutExercise(currentName || planned.name, planned.customExerciseId, planned.sets, planned.reps);
+          return makeWorkoutExercise(currentName || planned.name, planned.customExerciseId,
+            planned.sets, planned.reps, planned.plannedWeight);
         }),
         rest: freshRest()
       };
@@ -172,6 +181,23 @@ function renderActiveWorkout() {
   drawWorkoutClocks();
 }
 
+function previousWorkoutExercise(current) {
+  const key = performanceKey(current);
+  for (const workout of readWorkoutHistory()) {
+    const exercise = workout.exercises.find(entry => performanceKey(entry) === key);
+    if (exercise) {
+      const setsByNumber = new Map(exercise.sets.map((set, index) => [set.setNumber ?? index + 1, set]));
+      return { workout, exercise, setsByNumber };
+    }
+  }
+  return null;
+}
+
+function canReuseWeights(current, previous) {
+  return previous && (previous.workout.weightUnit || "lb") === "lb" &&
+    current.sets.some((set, index) => set.completedAt === null && previous.setsByNumber.has(index + 1));
+}
+
 function renderWorkoutExercise() {
   workoutViewVersion++;
   const current = currentWorkoutExercise();
@@ -200,9 +226,20 @@ function renderWorkoutExercise() {
   exerciseUnit.value = current.unit;
   exerciseUnit.disabled = complete > 0;
   const amountLabel = current.unit === "seconds" ? "Seconds" : "Reps";
-  document.querySelector("#set-amount-heading").textContent = amountLabel;
+  document.querySelector("#set-amount-heading").textContent = "Actual " + amountLabel.toLowerCase();
   editSetsButton.setAttribute("aria-pressed", String(editingSets));
   editSetsButton.textContent = editingSets ? "Done editing" : "Edit sets";
+
+  let previous = null;
+  try {
+    previous = previousWorkoutExercise(current);
+    previousBest.textContent = previous
+      ? bestSetSummary(previous.exercise.sets, current.unit, previous.workout, "Previous best")
+      : "No previous " + (current.unit === "seconds" ? "timed" : "rep-based") + " sets.";
+  } catch {
+    previousBest.textContent = "Previous performance is unavailable.";
+  }
+  reusePreviousWeights.hidden = !canReuseWeights(current, previous);
 
   activeSets.replaceChildren();
   current.sets.forEach((set, setIndex) => {
@@ -216,11 +253,28 @@ function renderWorkoutExercise() {
     const setNumber = setIndex + 1;
     row.querySelector(".set-number").textContent = setNumber;
     const target = row.querySelector(".set-target");
-    target.hidden = current.unit !== "reps" || set.targetReps === null;
-    if (!target.hidden) {
-      target.id = "active-set-goal-" + setNumber;
-      target.textContent = "Goal " + set.targetReps;
-      amount.setAttribute("aria-describedby", target.id);
+    const goals = [];
+    if (Number.isFinite(current.plannedWeight)) {
+      goals.push(current.plannedWeight + " lb");
+    }
+    if (current.unit === "reps" && Number.isFinite(set.targetReps)) {
+      goals.push(set.targetReps + (set.targetReps === 1 ? " rep" : " reps"));
+    }
+    target.hidden = goals.length === 0;
+    target.textContent = "Planned: " + goals.join(" × ");
+    const previousSet = previous?.setsByNumber.get(setNumber);
+    const comparison = row.querySelector(".set-previous");
+    comparison.hidden = !previousSet;
+    if (previousSet) {
+      comparison.textContent = "Previous: " + setWeight(previousSet, previous.workout) +
+        " × " + setAmount(previousSet, current.unit);
+    }
+    const context = row.querySelector(".set-context");
+    context.hidden = target.hidden && comparison.hidden;
+    context.id = "set-context-" + setNumber;
+    if (!context.hidden) {
+      weight.setAttribute("aria-describedby", context.id);
+      amount.setAttribute("aria-describedby", context.id);
     }
     weight.setAttribute("aria-label", "Set " + setNumber + " weight in pounds, optional");
     amount.setAttribute("aria-label", "Set " + setNumber + " " + amountLabel);
@@ -275,6 +329,28 @@ function renderWorkoutExercise() {
     activeSets.append(row);
   });
 }
+
+reusePreviousWeights.addEventListener("click", async () => {
+  let copied = 0;
+  if (await updateWorkout(workout => {
+    const current = currentWorkoutExercise(workout);
+    const previous = previousWorkoutExercise(current);
+    if (!canReuseWeights(current, previous)) {
+      return;
+    }
+    current.sets.forEach((set, index) => {
+      const previousSet = previous.setsByNumber.get(index + 1);
+      if (set.completedAt === null && previousSet) {
+        set.weight = previousSet.weight === null ? "" : String(previousSet.weight);
+        copied++;
+      }
+    });
+  })) {
+    renderWorkoutExercise();
+    workoutMessage(copied ? "Previous weights applied to " + copied + (copied === 1 ? " set." : " sets.")
+      : "No previous weights available for unfinished sets.");
+  }
+});
 
 undoRemovedSet.addEventListener("click", async () => {
   const removed = activeWorkout?.removedSet;
@@ -417,12 +493,13 @@ function completedExercises(workout) {
     name: entry.name,
     customExerciseId: entry.customExerciseId,
     unit: entry.unit,
-    sets: entry.sets.filter(set => set.completedAt !== null).map(set => ({
+    sets: entry.sets.flatMap((set, index) => set.completedAt === null ? [] : [{
       weight: set.weight === "" ? null : Number(set.weight),
       amount: Number(set.amount),
       targetReps: set.targetReps,
-      completedAt: set.completedAt
-    }))
+      completedAt: set.completedAt,
+      setNumber: index + 1
+    }])
   })).filter(entry => entry.sets.length > 0);
 }
 
@@ -503,14 +580,17 @@ document.querySelector("#view-routines").addEventListener("click", () => {
 document.querySelector("#finish-workout").addEventListener("click", () => confirmEndWorkout("finish"));
 document.querySelector("#discard-workout").addEventListener("click", () => confirmEndWorkout("discard"));
 
-try {
-  activeWorkout = readActiveWorkout();
-  if (activeWorkout) {
-    showActiveWorkout(false);
+// The history helpers are available after all deferred scripts have run.
+window.addEventListener("DOMContentLoaded", () => {
+  try {
+    activeWorkout = readActiveWorkout();
+    if (activeWorkout) {
+      showActiveWorkout(false);
+    }
+  } catch {
+    workoutMessage("Could not restore the active workout. Check browser storage and reload.");
   }
-} catch {
-  workoutMessage("Could not restore the active workout. Check browser storage and reload.");
-}
+});
 
 window.addEventListener("storage", event => {
   if (event.key === activeWorkoutKey || event.key === null) {
