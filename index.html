@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Stride helps you plan workouts, learn exercises, and track progress. Every rep. Every step.">
+  <meta name="theme-color" content="#1d55c3">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Stride">
+  <title>Stride</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./exercises.js" defer></script>
+  <script src="./script.js" defer></script>
+  <script src="./active-workout.js" defer></script>
+  <script src="./history.js" defer></script>
+  <script src="./pwa.js" defer></script>
+</head>
+<body>
+  <!-- Define each icon once so shortcuts and navigation can share it. -->
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-home" viewBox="0 0 24 24">
+      <path d="M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9"/>
+    </symbol>
+    <symbol id="icon-workouts" viewBox="0 0 24 24">
+      <path d="M2 10v4m20-4v4M7 12h10"/>
+      <rect x="4" y="6" width="3" height="12" rx="1"/>
+      <rect x="17" y="6" width="3" height="12" rx="1"/>
+    </symbol>
+    <symbol id="icon-exercises" viewBox="0 0 24 24">
+      <path d="M12 6c-2.7-2-5.7-2.5-9-1v14c3.3-1.5 6.3-1 9 1 2.7-2 5.7-2.5 9-1V5c-3.3-1.5-6.3-1-9 1Zm0 0v14"/>
+    </symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M12 7v5l3 2"/>
+    </symbol>
+  </svg>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-content">
+      <a class="wordmark" href="#home">Stride</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#home" aria-current="location">
+          <svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>
+          Home
+        </a>
+        <a href="#workouts">
+          <svg class="icon" aria-hidden="true"><use href="#icon-workouts"/></svg>
+          Workouts
+        </a>
+        <a href="#exercises">
+          <svg class="icon" aria-hidden="true"><use href="#icon-exercises"/></svg>
+          Exercises
+        </a>
+        <a href="#history">
+          <svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>
+          History
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-content" tabindex="-1">
+    <section id="home" class="screen" aria-labelledby="home-heading">
+      <div class="hero">
+        <h1 id="home-heading" tabindex="-1">Ready to train?</h1>
+        <p>Every rep. Every step. Plan, log, and track your workouts.</p>
+        <a class="primary-link" href="#workouts">Start Workout</a>
+      </div>
+
+      <h2 class="section-heading">Quick access</h2>
+      <ul class="section-grid">
+        <li>
+          <a class="section-card" href="#workouts">
+            <svg class="icon" aria-hidden="true"><use href="#icon-workouts"/></svg>
+            <span><strong>Workouts</strong><small>Plan and log sessions</small></span>
+          </a>
+        </li>
+        <li>
+          <a class="section-card" href="#exercises">
+            <svg class="icon" aria-hidden="true"><use href="#icon-exercises"/></svg>
+            <span><strong>Exercises</strong><small>Exercise and equipment guides</small></span>
+          </a>
+        </li>
+        <li>
+          <a class="section-card" href="#history">
+            <svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg>
+            <span><strong>History</strong><small>Past workouts and progress</small></span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <section id="workouts" class="screen planner" aria-labelledby="workouts-heading">
+      <h1 id="workouts-heading" tabindex="-1">Workouts</h1>
+      <p id="workout-status" role="status" class="planner-status"></p>
+      <div id="workout-planner-view">
+      <div class="planner-heading">
+        <p>Plan a routine or start logging a workout.</p>
+        <div class="planner-actions">
+          <button id="start-empty-workout" class="primary-link" type="button">Start empty workout</button>
+          <button id="new-routine" class="secondary-button" type="button">New routine</button>
+          <button id="resume-workout" class="primary-link" type="button" hidden>Resume workout</button>
+        </div>
+      </div>
+
+      <form id="routine-form" class="planner-panel" aria-labelledby="routine-form-heading" hidden>
+        <h2 id="routine-form-heading">New routine</h2>
+        <label class="planner-field">
+          Routine name
+          <input id="routine-name" type="text" maxlength="60" required placeholder="e.g. Upper body">
+        </label>
+        <fieldset>
+          <legend>Planned exercises</legend>
+          <div id="routine-exercises"></div>
+          <button id="add-exercise" class="secondary-button" type="button">Add exercise</button>
+        </fieldset>
+        <p id="routine-error" class="planner-error" role="alert" hidden></p>
+        <div class="planner-actions">
+          <button class="primary-link" type="submit">Save routine</button>
+          <button id="cancel-routine" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </form>
+
+      <p id="planner-status" class="planner-status" role="status"></p>
+
+      <div id="routine-empty" class="planner-panel empty-routines">
+        <svg class="icon" aria-hidden="true"><use href="#icon-workouts"/></svg>
+        <h2>No routines yet</h2>
+        <p>Choose New routine to name your workout, pick exercises, and plan your sets and reps.</p>
+      </div>
+      <ul id="routine-list" class="routine-list" aria-label="Saved routines"></ul>
+
+      <dialog id="delete-routine-dialog" class="planner-panel delete-dialog" aria-labelledby="delete-routine-heading" aria-describedby="delete-routine-description">
+        <form method="dialog">
+          <h2 id="delete-routine-heading">Delete routine?</h2>
+          <p id="delete-routine-description"></p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="cancel" autofocus>Keep routine</button>
+            <button class="danger-button" value="delete">Delete routine</button>
+          </div>
+        </form>
+      </dialog>
+
+      <template id="exercise-row-template">
+        <div class="exercise-row">
+          <label class="planner-field exercise-choice">
+            Exercise
+            <select class="exercise-select" required>
+              <option value="">Choose an exercise</option>
+            </select>
+          </label>
+          <label class="planner-field">Sets
+            <input class="exercise-sets" type="number" min="1" max="100" step="1" inputmode="numeric" value="3" required>
+          </label>
+          <label class="planner-field">Reps per set
+            <input class="exercise-reps" type="number" min="1" max="1000" step="1" inputmode="numeric" value="10" required>
+          </label>
+          <button class="secondary-button remove-exercise" type="button">Remove<span class="visually-hidden"> exercise</span></button>
+        </div>
+      </template>
+
+      <template id="routine-card-template">
+        <li class="planner-panel routine-card">
+          <div>
+            <h2 class="routine-card-name"></h2>
+            <p class="routine-card-count"></p>
+          </div>
+          <div class="planner-actions">
+            <button class="primary-link start-routine" type="button">Start Workout</button>
+            <button class="secondary-button edit-routine" type="button">Edit</button>
+            <button class="secondary-button delete-routine" type="button">Delete</button>
+          </div>
+        </li>
+      </template>
+      </div>
+
+      <div id="active-workout-view" hidden>
+        <div class="active-workout-content">
+        <div class="planner-heading active-workout-heading">
+          <div>
+            <h2 id="active-workout-name" tabindex="-1"></h2>
+            <p>Elapsed <span id="workout-elapsed" class="timer-digits" role="timer">00:00</span></p>
+          </div>
+          <button id="view-routines" class="secondary-button" type="button">View routines</button>
+        </div>
+        <div class="active-workout-layout">
+          <section id="active-exercise" class="planner-panel" aria-labelledby="active-exercise-name" hidden>
+            <p id="active-exercise-progress" class="exercise-position"></p>
+            <h2 id="active-exercise-name" tabindex="-1"></h2>
+            <p id="active-exercise-equipment" class="exercise-position"></p>
+            <div class="active-exercise-controls">
+              <div class="planner-actions exercise-pagination">
+                <button id="previous-exercise" type="button" class="secondary-button" aria-label="Previous exercise">‹</button>
+                <button id="next-exercise" type="button" class="secondary-button" aria-label="Next exercise">›</button>
+              </div>
+              <label class="planner-field workout-unit"><span class="visually-hidden">Record in</span>
+                <select id="active-exercise-unit">
+                  <option value="reps">Repetitions</option>
+                  <option value="seconds">Seconds</option>
+                </select>
+              </label>
+            </div>
+            <div class="set-section-tools">
+              <p id="active-set-progress" class="exercise-position"></p>
+              <button id="edit-active-sets" class="secondary-button" aria-controls="active-sets" aria-pressed="false" type="button">Edit sets</button>
+            </div>
+            <div id="removed-set-action" class="removed-set-action" hidden>
+              <span role="status">Set removed.</span>
+              <button id="undo-removed-set" class="secondary-button" type="button" aria-label="Undo set removal">Undo</button>
+            </div>
+            <div class="set-columns set-column-headings" aria-hidden="true">
+              <span>Set</span><span>lb</span><span id="set-amount-heading">Reps</span><span>Done</span>
+            </div>
+            <ol id="active-sets" class="active-sets"></ol>
+            <p class="exercise-position set-weight-hint">Blank weight = bodyweight (BW).</p>
+            <button id="add-active-set" class="secondary-button" type="button">+ Add set</button>
+          </section>
+
+          <form id="add-active-exercise" class="planner-panel add-active-exercise">
+            <label class="planner-field">Add exercise
+              <select id="active-exercise-picker" required></select>
+            </label>
+            <button class="secondary-button" type="submit">Add exercise</button>
+          </form>
+        </div>
+        <div class="planner-actions session-actions">
+          <button id="finish-workout" class="primary-link" type="button">Finish Workout</button>
+          <button id="discard-workout" class="secondary-button" type="button">Discard workout</button>
+        </div>
+        </div>
+        <section class="planner-panel rest-panel" aria-labelledby="rest-heading">
+          <div class="rest-readout">
+            <h2 id="rest-heading">Rest timer</h2>
+            <span id="rest-clock" class="timer-digits" role="timer">01:30</span>
+            <span id="rest-state" role="status"></span>
+          </div>
+          <div class="planner-actions rest-actions">
+            <button id="rest-minus" class="secondary-button" type="button" aria-label="Subtract 15 seconds">−15s</button>
+            <button id="rest-toggle" class="primary-link" type="button">Start</button>
+            <button id="rest-plus" class="secondary-button" type="button" aria-label="Add 15 seconds">+15s</button>
+            <button id="rest-reset" class="secondary-button" type="button">Reset</button>
+            <button id="rest-skip" class="secondary-button" type="button">Skip</button>
+          </div>
+        </section>
+      </div>
+
+      <template id="active-set-template">
+        <li class="active-set">
+          <div class="set-columns">
+            <strong class="set-number"></strong>
+            <input class="set-weight" type="number" min="0" step="any" inputmode="decimal">
+            <div class="set-amount-cell">
+              <input class="set-amount" type="number" min="1" step="1" inputmode="numeric" required>
+              <span class="set-target" hidden></span>
+            </div>
+            <button class="complete-set" type="button" role="checkbox">
+              <span class="set-check-icon" aria-hidden="true">
+                <svg class="icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+              </span>
+            </button>
+          </div>
+          <button class="secondary-button remove-active-set" type="button" hidden>Remove set</button>
+        </li>
+      </template>
+
+      <dialog id="end-workout-dialog" class="planner-panel delete-dialog" aria-labelledby="end-workout-heading" aria-describedby="end-workout-description">
+        <form method="dialog">
+          <h2 id="end-workout-heading"></h2>
+          <p id="end-workout-description"></p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="cancel" autofocus>Keep working out</button>
+            <button id="confirm-end-workout" class="primary-link" value="confirm"></button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section id="exercises" class="screen exercise-library" aria-labelledby="exercises-heading">
+      <h1 id="exercises-heading" tabindex="-1">Exercises</h1>
+      <div id="exercise-browser">
+        <div class="library-heading">
+          <p class="library-intro">Find an exercise and see how to do it.</p>
+          <button id="create-exercise" class="primary-link" type="button">+ Create Exercise</button>
+        </div>
+        <p id="custom-library-status" role="status" hidden></p>
+        <div class="planner-panel library-controls">
+          <label class="planner-field">
+            Search exercises
+            <input id="exercise-search" type="search" placeholder="e.g. squat, core, or dumbbell">
+          </label>
+          <div id="muscle-filters" class="muscle-filters" role="group" aria-label="Filter by muscle group"></div>
+        </div>
+        <p id="exercise-result-count" class="exercise-result-count" role="status" aria-atomic="true"></p>
+        <p id="exercise-no-results" class="planner-panel" hidden>No exercises found. Try a different search or choose All muscles.</p>
+        <ul id="exercise-results" class="exercise-results" aria-label="Exercise results"></ul>
+      </div>
+
+      <form id="custom-exercise-form" class="planner-panel custom-exercise-form" aria-labelledby="custom-form-heading" hidden>
+        <h2 id="custom-form-heading">Create exercise</h2>
+        <label class="planner-field">Exercise name
+          <input id="custom-exercise-name" type="text" maxlength="80" required>
+        </label>
+        <label class="planner-field">Muscle group
+          <select id="custom-exercise-group" required>
+            <option value="">Choose a muscle group</option>
+          </select>
+        </label>
+        <label class="planner-field">Equipment (optional)
+          <input id="custom-exercise-equipment" type="text" maxlength="100">
+        </label>
+        <label class="planner-field">Personal instructions or notes (optional)
+          <textarea id="custom-exercise-notes" rows="4" maxlength="2000"></textarea>
+        </label>
+        <p id="custom-form-error" class="planner-error" role="alert" hidden></p>
+        <div class="planner-actions">
+          <button class="primary-link" type="submit">Save exercise</button>
+          <button id="cancel-custom-exercise" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </form>
+
+      <div id="exercise-detail" hidden>
+        <button id="back-to-exercises" class="secondary-button" type="button">Back to exercises</button>
+        <article class="planner-panel exercise-guide" aria-labelledby="exercise-detail-name">
+          <h2 id="exercise-detail-name" tabindex="-1"></h2>
+          <span id="custom-detail-label" class="custom-badge" hidden>Custom</span>
+          <dl class="exercise-facts">
+            <div><dt>Primary muscles</dt><dd id="exercise-detail-muscles"></dd></div>
+            <div><dt>Equipment</dt><dd id="exercise-detail-equipment"></dd></div>
+          </dl>
+          <div id="predefined-exercise-guide">
+            <h3>How to do it</h3>
+            <ol id="exercise-detail-steps"></ol>
+            <h3>Common mistakes</h3>
+            <ul id="exercise-detail-mistakes"></ul>
+          </div>
+          <div id="custom-exercise-guide" hidden>
+            <h3>Personal instructions or notes</h3>
+            <p id="custom-detail-notes"></p>
+            <div class="planner-actions">
+              <button id="edit-custom-exercise" class="secondary-button" type="button">Edit exercise</button>
+              <button id="delete-custom-exercise" class="secondary-button" type="button">Delete exercise</button>
+            </div>
+            <p id="custom-detail-status" role="status" hidden></p>
+          </div>
+        </article>
+      </div>
+      <dialog id="delete-exercise-dialog" class="planner-panel delete-dialog" aria-labelledby="delete-exercise-heading" aria-describedby="delete-exercise-description">
+        <form method="dialog">
+          <h2 id="delete-exercise-heading">Delete custom exercise?</h2>
+          <p id="delete-exercise-description"></p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="cancel" autofocus>Keep exercise</button>
+            <button class="danger-button" value="delete">Delete exercise</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section id="history" class="screen workout-history" aria-labelledby="history-heading">
+      <h1 id="history-heading" tabindex="-1">History</h1>
+      <p id="history-status" class="planner-status" role="status"></p>
+
+      <div id="history-list-view">
+        <div class="history-toolbar">
+          <p>Review completed workouts and compare your sets.</p>
+          <button id="open-exercise-progress" class="secondary-button" type="button" hidden>Exercise progress</button>
+        </div>
+        <div id="history-empty" class="planner-panel" hidden>
+          <svg class="icon history-empty-icon" aria-hidden="true"><use href="#icon-history"/></svg>
+          <h2>No completed workouts yet</h2>
+          <p>Finish a workout with at least one completed set and it’ll appear here.</p>
+          <a class="primary-link" href="#workouts">Go to Workouts</a>
+        </div>
+        <ul id="completed-workout-list" class="routine-list" aria-label="Completed workouts"></ul>
+      </div>
+
+      <div id="history-detail-view" hidden>
+        <button class="secondary-button back-to-history" type="button">Back to history</button>
+        <div class="planner-panel history-summary">
+          <h2 id="history-detail-name" tabindex="-1"></h2>
+          <p id="history-detail-meta"></p>
+        </div>
+        <div id="history-detail-exercises" class="history-stack"></div>
+        <button id="delete-history-workout" class="secondary-button history-delete" type="button">Delete workout</button>
+      </div>
+
+      <div id="history-progress-view" hidden>
+        <button class="secondary-button back-to-history" type="button">Back to history</button>
+        <div class="planner-panel history-summary">
+          <h2 id="exercise-progress-heading" tabindex="-1">Exercise progress</h2>
+          <p>See up to five recent workouts for an exercise.</p>
+          <label class="planner-field">Exercise
+            <select id="history-exercise-picker"></select>
+          </label>
+        </div>
+        <div id="exercise-progress-results" class="history-stack" aria-label="Recent exercise performance"></div>
+      </div>
+
+      <dialog id="delete-history-dialog" class="planner-panel delete-dialog" aria-labelledby="delete-history-heading" aria-describedby="delete-history-description">
+        <form method="dialog">
+          <h2 id="delete-history-heading">Delete saved workout?</h2>
+          <p id="delete-history-description"></p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="cancel" autofocus>Keep workout</button>
+            <button class="danger-button" value="delete">Delete workout</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  </main>
+</body>
+</html>
