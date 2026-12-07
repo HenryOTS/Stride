@@ -1,16 +1,17 @@
 const CACHE_PREFIX = "stride-app-";
-const CACHE_NAME = CACHE_PREFIX + "v4";
+const CACHE_NAME = CACHE_PREFIX + "v12";
 
 // Keep this list explicit: installation only succeeds after a complete,
 // internally consistent copy of the app shell has been downloaded.
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./style.css",
+  "./style.v12.css",
   "./exercises.js",
   "./script.js",
-  "./active-workout.js",
-  "./history.js",
+  "./active-workout.v12.js",
+  "./history.v12.js",
+  "./exercise-progress.js",
   "./pwa.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
@@ -20,7 +21,8 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  const requests = APP_SHELL.map(path => new Request(path, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(requests)));
 });
 
 self.addEventListener("activate", event => {
@@ -35,6 +37,12 @@ self.addEventListener("activate", event => {
   );
 });
 
+self.addEventListener("message", event => {
+  if (event.data === "stride-release") {
+    event.ports[0]?.postMessage(CACHE_NAME);
+  }
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") {
@@ -47,6 +55,15 @@ self.addEventListener("fetch", event => {
   }
 
   if (request.mode === "navigate") {
+    const appRoot = new URL("./", self.location.href);
+    const appIndex = new URL("./index.html", self.location.href);
+    if ([appRoot.pathname, appIndex.pathname].includes(url.pathname)) {
+      // Keep app HTML paired with the scripts from this worker's release.
+      event.respondWith(caches.open(CACHE_NAME).then(async cache =>
+        (await cache.match("./index.html")) || fetch(request)
+      ));
+      return;
+    }
     event.respondWith(
       fetch(request)
         .then(response => {
@@ -57,13 +74,14 @@ self.addEventListener("fetch", event => {
           return response;
         })
         .catch(async () =>
-          (await caches.match(request, { ignoreSearch: true })) || caches.match("./index.html")
+          (await caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true })) ||
+          caches.match("./index.html", { cacheName: CACHE_NAME })
         )
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request, { ignoreSearch: true }).then(cached => cached || fetch(request))
+    caches.match(request, { cacheName: CACHE_NAME }).then(cached => cached || fetch(request))
   );
 });

@@ -12,14 +12,66 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png">
-  <link rel="stylesheet" href="./style.css">
+  <link id="stride-styles" rel="stylesheet" href="./style.v12.css">
+  <style>[data-stride-shell][hidden] { display: none !important; }</style>
   <script src="./exercises.js" defer></script>
   <script src="./script.js" defer></script>
-  <script src="./active-workout.js" defer></script>
-  <script src="./history.js" defer></script>
+  <!-- The deployed v4 worker ignores query strings when matching cached assets.
+       New paths keep the new HTML paired with compatible assets even under v4. -->
+  <script src="./active-workout.v12.js" data-stride-required defer></script>
+  <script src="./history.v12.js" data-stride-required defer></script>
+  <script src="./exercise-progress.js" data-stride-required defer></script>
   <script src="./pwa.js" defer></script>
+  <script>
+    async function strideWorkerIsCompatible(worker) {
+      if (!worker) {
+        return true;
+      }
+      return new Promise(resolve => {
+        const channel = new MessageChannel();
+        const finish = compatible => {
+          clearTimeout(timeout);
+          channel.port1.close();
+          resolve(compatible);
+        };
+        const timeout = setTimeout(() => finish(false), 750);
+        channel.port1.onmessage = event => finish(event.data === "stride-app-v12");
+        try {
+          worker.postMessage("stride-release", [channel.port2]);
+        } catch {
+          finish(false);
+        }
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const required = [...document.querySelectorAll("script[data-stride-required]")];
+      const ready = document.querySelector("#stride-styles").sheet &&
+        typeof showSection === "function" && typeof exerciseCollection !== "undefined" &&
+        required.every(script => script.hasAttribute("data-stride-ready"));
+      const compatible = ready && await strideWorkerIsCompatible(navigator.serviceWorker?.controller);
+      if (compatible) {
+        document.querySelectorAll("[data-stride-shell]").forEach(element => { element.hidden = false; });
+        document.querySelector("#stride-startup").hidden = true;
+      } else {
+        document.querySelector("#stride-startup-message").textContent = ready
+          ? "Stride update available. Close all Stride tabs or windows, then reopen the app. Your active workout and saved data will be there."
+          : "Stride couldn’t load all the files it needs. Reconnect and reload to continue. Your saved workouts are still on this device.";
+        const retry = document.querySelector("#stride-retry");
+        if (!ready) {
+          retry.hidden = false;
+          retry.addEventListener("click", () => window.location.reload());
+        }
+      }
+    });
+  </script>
 </head>
 <body>
+  <div id="stride-startup" class="container main-content" role="status">
+    <p id="stride-startup-message">Loading Stride…</p>
+    <button id="stride-retry" class="secondary-button" type="button" hidden>Reload Stride</button>
+    <noscript><p>Enable JavaScript to open Stride.</p></noscript>
+  </div>
   <!-- Define each icon once so shortcuts and navigation can share it. -->
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="icon-home" viewBox="0 0 24 24">
@@ -38,8 +90,8 @@
       <path d="M12 7v5l3 2"/>
     </symbol>
   </svg>
-  <a class="skip-link" href="#main-content">Skip to content</a>
-  <header class="site-header">
+  <a class="skip-link" href="#main-content" data-stride-shell hidden>Skip to content</a>
+  <header class="site-header" data-stride-shell hidden>
     <div class="container header-content">
       <a class="wordmark" href="#home">Stride</a>
       <nav class="site-nav" aria-label="Main navigation">
@@ -63,7 +115,7 @@
     </div>
   </header>
 
-  <main id="main-content" class="container main-content" tabindex="-1">
+  <main id="main-content" class="container main-content" tabindex="-1" data-stride-shell hidden>
     <section id="home" class="screen" aria-labelledby="home-heading">
       <div class="hero">
         <h1 id="home-heading" tabindex="-1">Ready to train?</h1>
@@ -191,6 +243,12 @@
           </div>
           <button id="view-routines" class="secondary-button" type="button">View routines</button>
         </div>
+        <details class="workout-notes active-session-notes">
+          <summary>Workout notes</summary>
+          <label class="planner-field">Workout notes (optional)
+            <textarea id="active-workout-notes" rows="3" maxlength="2000"></textarea>
+          </label>
+        </details>
         <div class="active-workout-layout">
           <section id="active-exercise" class="planner-panel" aria-labelledby="active-exercise-name" hidden>
             <p id="active-exercise-progress" class="exercise-position"></p>
@@ -220,12 +278,23 @@
               <p id="previous-best" class="exercise-position"></p>
               <button id="reuse-previous-weights" class="secondary-button" type="button" hidden>Use previous weights</button>
             </div>
+            <details id="previous-exercise-notes" class="workout-notes" hidden>
+              <summary>Previous exercise notes</summary>
+              <p class="note-date"></p>
+              <p class="note-text"></p>
+            </details>
             <div class="set-columns set-column-headings" aria-hidden="true">
               <span>Set</span><span>Actual lb</span><span id="set-amount-heading">Actual reps</span><span>Done</span>
             </div>
             <ol id="active-sets" class="active-sets"></ol>
             <p class="exercise-position set-weight-hint">Blank weight = bodyweight (BW).</p>
             <button id="add-active-set" class="secondary-button" type="button">+ Add set</button>
+            <details class="workout-notes">
+              <summary>Current exercise notes</summary>
+              <label class="planner-field">Current exercise notes (optional)
+                <textarea id="active-exercise-notes" rows="3" maxlength="2000"></textarea>
+              </label>
+            </details>
           </section>
 
           <form id="add-active-exercise" class="planner-panel add-active-exercise">
@@ -376,7 +445,7 @@
       <div id="history-list-view">
         <div class="history-toolbar">
           <p>Review completed workouts and compare your sets.</p>
-          <button id="open-exercise-progress" class="secondary-button" type="button" hidden>Exercise progress</button>
+          <button id="open-exercise-progress" class="secondary-button" type="button">Exercise progress</button>
         </div>
         <div id="history-empty" class="planner-panel" hidden>
           <svg class="icon history-empty-icon" aria-hidden="true"><use href="#icon-history"/></svg>
@@ -392,21 +461,64 @@
         <div class="planner-panel history-summary">
           <h2 id="history-detail-name" tabindex="-1"></h2>
           <p id="history-detail-meta"></p>
+          <div id="history-detail-notes"></div>
+          <button id="edit-history-workout" class="primary-link" type="button">Edit workout</button>
         </div>
         <div id="history-detail-exercises" class="history-stack"></div>
         <button id="delete-history-workout" class="secondary-button history-delete" type="button">Delete workout</button>
       </div>
 
+      <form id="history-edit-view" class="history-editor" novalidate hidden>
+        <div class="planner-panel history-edit-summary">
+          <h2 id="history-edit-heading" tabindex="-1">Edit workout</h2>
+          <label class="planner-field">Workout name
+            <input id="history-edit-name" type="text" maxlength="60" required>
+          </label>
+          <label class="planner-field">Date and time
+            <input id="history-edit-date" type="datetime-local" step="1" required>
+          </label>
+          <fieldset class="history-duration-fields">
+            <legend>Duration</legend>
+            <label class="planner-field">Hours
+              <input id="history-edit-hours" type="number" min="0" max="999" step="1" inputmode="numeric" required>
+            </label>
+            <label class="planner-field">Minutes
+              <input id="history-edit-minutes" type="number" min="0" max="59" step="1" inputmode="numeric" required>
+            </label>
+            <label class="planner-field">Seconds
+              <input id="history-edit-seconds" type="number" min="0" max="59" step="1" inputmode="numeric" required>
+            </label>
+          </fieldset>
+          <div id="history-edit-notes"></div>
+        </div>
+        <div id="history-edit-exercises" class="history-stack"></div>
+        <div class="planner-panel history-add-exercise">
+          <label class="planner-field">Exercise
+            <select id="history-add-exercise-picker">
+              <option value="">Choose an exercise</option>
+            </select>
+          </label>
+          <button id="history-add-exercise" class="secondary-button" type="button">Add exercise</button>
+        </div>
+        <p id="history-edit-error" class="planner-error" role="alert" hidden></p>
+        <div class="planner-actions history-edit-actions">
+          <button class="primary-link" type="submit">Save Changes</button>
+          <button id="cancel-history-edit" class="secondary-button" type="button">Cancel</button>
+        </div>
+      </form>
+
       <div id="history-progress-view" hidden>
         <button class="secondary-button back-to-history" type="button">Back to history</button>
         <div class="planner-panel history-summary">
           <h2 id="exercise-progress-heading" tabindex="-1">Exercise progress</h2>
-          <p>See up to five recent workouts for an exercise.</p>
+          <label class="planner-field">Find an exercise
+            <input id="history-exercise-search" type="search" placeholder="Search workout history">
+          </label>
           <label class="planner-field">Exercise
             <select id="history-exercise-picker"></select>
           </label>
         </div>
-        <div id="exercise-progress-results" class="history-stack" aria-label="Recent exercise performance"></div>
+        <div id="exercise-progress-results" class="history-stack" aria-label="Exercise performance"></div>
       </div>
 
       <dialog id="delete-history-dialog" class="planner-panel delete-dialog" aria-labelledby="delete-history-heading" aria-describedby="delete-history-description">
@@ -416,6 +528,28 @@
           <div class="planner-actions">
             <button class="secondary-button" value="cancel" autofocus>Keep workout</button>
             <button class="danger-button" value="delete">Delete workout</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="discard-history-edit-dialog" class="planner-panel delete-dialog" aria-labelledby="discard-history-edit-heading" aria-describedby="discard-history-edit-description">
+        <form method="dialog">
+          <h2 id="discard-history-edit-heading">Discard unsaved changes?</h2>
+          <p id="discard-history-edit-description">Your original completed workout will remain unchanged.</p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="keep" autofocus>Keep editing</button>
+            <button class="danger-button" value="discard">Discard changes</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="remove-history-exercise-dialog" class="planner-panel delete-dialog" aria-labelledby="remove-history-exercise-heading" aria-describedby="remove-history-exercise-description">
+        <form method="dialog">
+          <h2 id="remove-history-exercise-heading">Remove recorded exercise?</h2>
+          <p id="remove-history-exercise-description"></p>
+          <div class="planner-actions">
+            <button class="secondary-button" value="keep" autofocus>Keep exercise</button>
+            <button class="danger-button" value="remove">Remove exercise</button>
           </div>
         </form>
       </dialog>

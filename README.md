@@ -14,7 +14,9 @@ This working copy is also a Progressive Web App (PWA). It can be installed on an
 - Compare each exercise with its latest matching session and copy previous weights into matching unfinished sets. Planned targets stay visible when you change your actuals.
 - Complete sets to start a 90-second rest timer. You can pause, resume, reset, skip, or adjust the timer in 15-second steps.
 - Recover an active workout after refreshing. Use **Undo** after removing an unfinished set to restore its original position and values.
-- Review completed workouts and compare the most recent matching performance for each exercise. The progress view lists up to five workouts per exercise and recording unit.
+- Review completed workouts and compare the most recent matching performance for each exercise. History’s Exercise Progress view charts recorded sessions and shows all-time personal records, with repetitions and timed sets tracked separately.
+- Edit a completed workout in place, including its name, date, duration, exercises, sets, decimal weights, bodyweight entries, repetitions, and timed values. Saved edits immediately feed later workout comparisons without creating a duplicate history item.
+- Write workout and exercise notes during a session. Stride saves them as you type, includes them in History, and shows exercise notes from the latest matching session.
 
 ## Run locally
 
@@ -37,11 +39,12 @@ Stride uses HTML, CSS, vanilla JavaScript, and browser `localStorage`. A native 
 | File | Purpose |
 | --- | --- |
 | `index.html` | Application screens, forms, dialogs, and inline icons |
-| `style.css` | Mobile-first layout, controls, and responsive styling |
+| `style.v12.css` | Mobile-first layout, controls, and responsive styling |
 | `exercises.js` | Built-in exercise catalog and muscle groups |
 | `script.js` | Navigation, routine planner, exercise library, and shared write coordination |
-| `active-workout.js` | Session recovery, set logging, undo, rest timer, and completed-workout saving |
-| `history.js` | Workout history, exercise comparisons, and history deletion |
+| `active-workout.v12.js` | Session recovery, set logging, undo, rest timer, and completed-workout saving |
+| `history.v12.js` | Workout history, completed-workout editing, exercise comparisons, and history deletion |
+| `exercise-progress.js` | Exercise charts and personal records calculated from completed sets |
 | `pwa.js` | Registers the service worker from a GitHub Pages-safe relative URL |
 | `manifest.webmanifest` | Install name, standalone display settings, theme colors, and app icons |
 | `service-worker.js` | Atomically caches the complete app shell and supplies it while offline |
@@ -67,7 +70,9 @@ All runtime paths are relative, so the app works both at a user site such as `ht
 4. Under **Build and deployment**, choose **Deploy from a branch**. Select `main` and `/ (root)`, then save.
 5. Wait for GitHub to show the public HTTPS URL. Open it once online, refresh once if necessary, then test **Add to Home Screen** in Safari.
 
-For later releases, edit `CACHE_NAME` in `service-worker.js` (for example, from `stride-app-v4` to `stride-app-v5`) whenever any cached file changes. The new service worker downloads the entire new app shell before making it available. It then waits for existing Stride tabs to close before activating, preventing a workout from running against mixed old and new files. Activation deletes only older `stride-app-*` caches; it never clears `localStorage` or IndexedDB, so saved routines, custom exercises, active workouts, history, and the last-opened section remain intact.
+For later releases, increment `CACHE_NAME` in `service-worker.js` whenever any cached file changes. The new service worker downloads the entire new app shell before making it available. It then waits for existing Stride tabs to close before activating, keeping each release’s cached HTML and scripts together. Activation deletes only older `stride-app-*` caches. Saved routines, custom exercises, active workouts, history, and the last-opened section remain in browser storage.
+
+The v1.2 shell uses new asset paths for files changed since v4, whose worker can serve network HTML with cached assets and ignores query strings on those assets. When an old worker still controls a newly opened tab, the new shell asks users to close and reopen Stride. Already-open workouts can continue in their original tabs. Stride exposes the new controls once its required scripts and compatible worker are ready. Keep the HTML release check and the service worker cache and asset names in sync.
 
 After deploying an update, close all open Stride browser tabs and standalone windows, then reopen the app. If GitHub Pages is still publishing, the incomplete update is rejected and the previous offline version remains usable.
 

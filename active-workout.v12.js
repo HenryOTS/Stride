@@ -27,11 +27,15 @@ const removedSetAction = document.querySelector("#removed-set-action");
 const undoRemovedSet = document.querySelector("#undo-removed-set");
 const previousBest = document.querySelector("#previous-best");
 const reusePreviousWeights = document.querySelector("#reuse-previous-weights");
+const activeWorkoutNotes = document.querySelector("#active-workout-notes");
+const activeExerciseNotes = document.querySelector("#active-exercise-notes");
+const previousExerciseNotes = document.querySelector("#previous-exercise-notes");
 
 let activeWorkout = null;
 let endRequest = null;
 let editingSets = false;
 let workoutViewVersion = 0;
+const pendingNoteSaves = new Set();
 
 function readActiveWorkout() {
   const workout = JSON.parse(readSharedItem(activeWorkoutKey) || "null");
@@ -176,21 +180,38 @@ function currentWorkoutExercise(workout = activeWorkout) {
 
 function renderActiveWorkout() {
   activeName.textContent = activeWorkout.name;
+  activeWorkoutNotes.value = activeWorkout.notes ?? "";
   refreshWorkoutExercisePicker();
   renderWorkoutExercise();
   drawWorkoutClocks();
 }
 
-function previousWorkoutExercise(current) {
+function previousWorkoutExercise(current, workouts = readWorkoutHistory()) {
   const key = performanceKey(current);
-  for (const workout of readWorkoutHistory()) {
-    const exercise = workout.exercises.find(entry => performanceKey(entry) === key);
+  for (const workout of workouts) {
+    const exercise = workout.exercises.find(entry => entry.sets.length && performanceKey(entry) === key);
     if (exercise) {
-      const setsByNumber = new Map(exercise.sets.map((set, index) => [set.setNumber ?? index + 1, set]));
+      const setsByNumber = new Map(exercise.sets.map((set, index) => [recordedSetNumber(set, index), set]));
       return { workout, exercise, setsByNumber };
     }
   }
   return null;
+}
+
+function renderPreviousExerciseNotes(current, workouts) {
+  const identity = historyExerciseIdentity(current);
+  for (const workout of workouts) {
+    const entries = workout.exercises.filter(entry => historyExerciseIdentity(entry) === identity);
+    if (!entries.length) {
+      continue;
+    }
+    const notes = entries.map(entry => entry.notes).filter(note => note?.trim()).join("\n\n");
+    previousExerciseNotes.hidden = !notes;
+    previousExerciseNotes.querySelector(".note-date").textContent = historyDate(workout);
+    previousExerciseNotes.querySelector(".note-text").textContent = notes;
+    return;
+  }
+  previousExerciseNotes.hidden = true;
 }
 
 function canReuseWeights(current, previous) {
@@ -207,6 +228,7 @@ function renderWorkoutExercise() {
   }
 
   const index = activeWorkout.exerciseIndex;
+  activeExerciseNotes.value = current.notes ?? "";
   removedSetAction.hidden = activeWorkout.removedSet?.exerciseIndex !== index;
   currentExerciseName.textContent = current.name;
   const catalogEntry = allExercises().find(entry => current.customExerciseId
@@ -231,8 +253,11 @@ function renderWorkoutExercise() {
   editSetsButton.textContent = editingSets ? "Done editing" : "Edit sets";
 
   let previous = null;
+  previousExerciseNotes.hidden = true;
   try {
-    previous = previousWorkoutExercise(current);
+    const workouts = readWorkoutHistory();
+    previous = previousWorkoutExercise(current, workouts);
+    renderPreviousExerciseNotes(current, workouts);
     previousBest.textContent = previous
       ? bestSetSummary(previous.exercise.sets, current.unit, previous.workout, "Previous best")
       : "No previous " + (current.unit === "seconds" ? "timed" : "rep-based") + " sets.";
@@ -488,11 +513,53 @@ for (const [selector, adjustment] of [["#rest-minus", -restStepMs], ["#rest-plus
   }));
 }
 
+for (const [field, getRecord] of [
+  [activeWorkoutNotes, workout => workout],
+  [activeExerciseNotes, currentWorkoutExercise]
+]) {
+  field.addEventListener("input", () => {
+    const value = field.value;
+    const save = updateWorkout(workout => setWorkoutNote(getRecord(workout), value));
+    pendingNoteSaves.add(save);
+    save.then(saved => {
+      pendingNoteSaves.delete(save);
+      if (!saved && field.value === value && activeWorkout) {
+        field.value = getRecord(activeWorkout)?.notes ?? "";
+      }
+    });
+  });
+}
+
+window.addEventListener("beforeunload", event => {
+  if (pendingNoteSaves.size) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
+// On iOS the keyboard shrinks the visual viewport, while 100dvh can stay unchanged.
+const noteViewport = window.visualViewport;
+function fitActiveNoteViewport() {
+  const field = document.activeElement;
+  const editingNote = field === activeWorkoutNotes || field === activeExerciseNotes;
+  const keyboardOpen = editingNote && noteViewport && window.innerHeight - noteViewport.height > 120;
+  if (keyboardOpen) {
+    document.body.style.setProperty("--active-note-viewport", noteViewport.height + "px");
+    field.scrollIntoView({ block: "nearest" });
+  } else {
+    document.body.style.removeProperty("--active-note-viewport");
+  }
+}
+noteViewport?.addEventListener("resize", fitActiveNoteViewport);
+activeView.addEventListener("focusin", fitActiveNoteViewport);
+activeView.addEventListener("focusout", () => requestAnimationFrame(fitActiveNoteViewport));
+
 function completedExercises(workout) {
   return workout.exercises.map(entry => ({
     name: entry.name,
     customExerciseId: entry.customExerciseId,
     unit: entry.unit,
+    ...(entry.notes?.trim() ? { notes: entry.notes } : {}),
     sets: entry.sets.flatMap((set, index) => set.completedAt === null ? [] : [{
       weight: set.weight === "" ? null : Number(set.weight),
       amount: Number(set.amount),
@@ -500,10 +567,16 @@ function completedExercises(workout) {
       completedAt: set.completedAt,
       setNumber: index + 1
     }])
-  })).filter(entry => entry.sets.length > 0);
+  })).filter(entry => entry.sets.length > 0 || entry.notes);
 }
 
-function confirmEndWorkout(action) {
+async function confirmEndWorkout(action) {
+  if (pendingNoteSaves.size) {
+    const results = await Promise.all(pendingNoteSaves);
+    if (results.includes(false) || !activeWorkout || endDialog.open) {
+      return;
+    }
+  }
   const count = completedExercises(activeWorkout).reduce((sum, entry) => sum + entry.sets.length, 0);
   if (action === "finish" && count === 0) {
     workoutMessage("Complete at least one set before finishing, or choose Discard workout.");
@@ -534,6 +607,7 @@ function saveCompletedWorkout(workout) {
     date: new Date(finishedAt).toISOString(),
     durationSeconds: Math.max(0, Math.floor((finishedAt - workout.startedAt) / 1000)),
     weightUnit: "lb",
+    ...(workout.notes?.trim() ? { notes: workout.notes } : {}),
     exercises: completedExercises(workout)
   };
   if (!history.some(item => item.id === record.id)) {
@@ -607,3 +681,4 @@ window.addEventListener("storage", event => {
   }
 });
 window.setInterval(drawWorkoutClocks, 250);
+document.currentScript?.setAttribute("data-stride-ready", "");
